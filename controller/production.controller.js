@@ -2064,7 +2064,7 @@ async function materialPlanning(req, res) {
             rawMaterials.forEach(material => {
                 let conversionFactor = 1;
                 if (itemIdMap[material.itemId]?.metricsUnit != material.uom) {
-                    const altUnit = alternateUnitsMap?.[material.itemId].find((altu) => altu.alternateUnits == material.uom);
+                    const altUnit = alternateUnitsMap?.[material.itemId]?.find?.((altu) => altu.alternateUnits == material.uom);
                     if (altUnit) {
                         conversionFactor = altUnit.conversionfactor;
                     }
@@ -2903,14 +2903,19 @@ async function returnRawMaterial(req, res) {
                 if (remainingQuantity <= 0) break;
                 const deductQty = Math.min(transfer.quantity * -1, remainingQuantity);
                 remainingQuantity -= deductQty;
+                const targetStoreId = element.storeId ? Number(element.storeId) : transfer.fromStoreId;
+                const targetIsRejected =
+                    element.isRejected !== undefined && element.isRejected !== null
+                        ? Boolean(element.isRejected)
+                        : (transfer?.isRejected || transfer?.isReject || false);
                 await models.StoreItems.create({
-                    storeId: transfer.fromStoreId,
+                    storeId: targetStoreId,
                     itemId: transfer.itemId,
                     quantity: settings?.['productionRawMaterial'] == 'manual' ? 0 : deductQty,
                     status: 1,
                     addedBy: Number(userId),
                     price: transfer.price,
-                    isRejected: transfer?.isReject || false,
+                    isRejected: targetIsRejected,
                     approvalId: approval.id,
                     quantityForApproval: Number(element.returnQuantity)
                 }, { transaction: tReturnRM });
@@ -2920,23 +2925,30 @@ async function returnRawMaterial(req, res) {
                     fromStoreId: null,
                     itemId: transfer.itemId,
                     quantity: settings?.['productionRawMaterial'] == 'manual' ? null : deductQty,
-                    toStoreId: transfer.fromStoreId,
+                    toStoreId: targetStoreId,
                     transferDate: new Date().toISOString(),
                     transferredBy: Number(userId),
                     companyId: Number(companyId),
                     price: transfer.price,
                     productionId: production.productionId,
                     productionNavigationId: production.id,
-                    isRejected: transfer?.isReject || false,
+                    isRejected: targetIsRejected,
                     approvalId: approval.id,
                     quantityForApproval: Number(element.returnQuantity) * (element.conversionFactor || 1)
                 }, { transaction: tReturnRM });
 
             }
+            const returnTypeLabel =
+                element.isRejected !== undefined && element.isRejected !== null
+                    ? (element.isRejected ? 'Reject' : 'In Stock')
+                    : '';
+            const storeInfo = element.storeName
+                ? ` to ${element.storeName}${returnTypeLabel ? ` (${returnTypeLabel})` : ''}`
+                : (returnTypeLabel ? ` (${returnTypeLabel})` : '');
             await models.ProductionHistory.create({
                 productionId: production?.id,
                 actionType: settings?.['productionRawMaterial'] == 'manual' ? 'Raw material return request.' : 'Raw material returned.',
-                summary: `${element?.itemName} - ${element?.returnQuantity} ${uomMap[element.uom]}, ${settings?.['productionRawMaterial'] == 'manual' ? 'requested' : 'returned'} by ${by}`
+                summary: `${element?.itemName} - ${element?.returnQuantity} ${uomMap[element.uom]}${storeInfo}, ${settings?.['productionRawMaterial'] == 'manual' ? 'requested' : 'returned'} by ${by}`
             }, { transaction: tReturnRM });
             if (settings?.['productionRawMaterial'] != 'manual') {
                 const rawmaterial = await models.ProductionRawMaterials.findByPk(element.id, { transaction: tReturnRM });
