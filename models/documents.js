@@ -214,6 +214,8 @@ module.exports = (sequelize, DataTypes) => {
     rfqNumber: DataTypes.STRING,
     syncToTally: DataTypes.BOOLEAN,
     customForms: DataTypes.JSON,
+    level1ApprovedBy: DataTypes.INTEGER,
+    level1ApprovedAt: DataTypes.DATE,
   }, {
     sequelize,
     modelName: 'Documents',

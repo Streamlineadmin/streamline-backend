@@ -53,6 +53,10 @@ module.exports = (sequelize, DataTypes) => {
         soNumberMandatoryOnChallan: DataTypes.BOOLEAN,
         dispatchStatusBasedOnChallan: DataTypes.BOOLEAN,
         uniqueGstNumber: DataTypes.BOOLEAN,
+        twoStepDocumentApproval: {
+            type: DataTypes.BOOLEAN,
+            defaultValue: false,
+        },
     }, {
         sequelize,
         modelName: 'Settings',

@@ -16,7 +16,11 @@ module.exports = (sequelize, DataTypes) => {
   DocumentApproval.init({
     companyId: DataTypes.INTEGER,
     userId: DataTypes.INTEGER,
-    documents: DataTypes.JSON
+    documents: DataTypes.JSON,
+    topLevelDocuments: {
+      type: DataTypes.JSON,
+      defaultValue: [],
+    },
   }, {
     sequelize,
   });
