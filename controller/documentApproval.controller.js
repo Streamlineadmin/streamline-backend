@@ -2,28 +2,47 @@ const models = require("../models");
 
 async function addApprovalPermission(req, res) {
     try {
-        const { companyId, users, documents } = req.body;
-        for (const element of users) {
+        const { companyId, users, documents, topLevelDocuments, level1Users, topLevelUsers } = req.body;
+
+        const upsertUserPermission = async (userIdValue, fieldsToUpdate) => {
             const approval = await models.DocumentApproval.findOne({
                 where: {
-                    userId: Number(element)
+                    companyId: Number(companyId),
+                    userId: Number(userIdValue)
                 }
             });
             if (approval) {
-                await approval.update({ documents }, {
-                    where: {
-                        userId: Number(element)
-                    }
-                })
-            }
-            else {
+                await approval.update(fieldsToUpdate);
+            } else {
                 await models.DocumentApproval.create({
-                    companyId,
-                    userId: Number(element),
-                    documents
+                    companyId: Number(companyId),
+                    userId: Number(userIdValue),
+                    documents: fieldsToUpdate.documents || [],
+                    topLevelDocuments: fieldsToUpdate.topLevelDocuments || []
                 });
             }
+        };
+
+        if (Array.isArray(level1Users) || Array.isArray(topLevelUsers)) {
+            if (Array.isArray(level1Users)) {
+                for (const uid of level1Users) {
+                    await upsertUserPermission(uid, { documents: documents || [] });
+                }
+            }
+            if (Array.isArray(topLevelUsers)) {
+                for (const uid of topLevelUsers) {
+                    await upsertUserPermission(uid, { topLevelDocuments: topLevelDocuments || [] });
+                }
+            }
+        } else if (Array.isArray(users)) {
+            for (const element of users) {
+                const updatePayload = {};
+                if (documents !== undefined) updatePayload.documents = documents;
+                if (topLevelDocuments !== undefined) updatePayload.topLevelDocuments = topLevelDocuments;
+                await upsertUserPermission(element, updatePayload);
+            }
         }
+
         res.status(200).json({
             message: 'Document Approval Permission Updated.'
         });

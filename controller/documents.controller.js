@@ -3580,7 +3580,7 @@ async function getDocuments(req, res) {
           ...(!dealStatus && counts
             ? {
               status: {
-                [Op.notIn]: [29, 30],
+                [Op.notIn]: [29, 30, 51],
               },
             }
             : {
@@ -3751,7 +3751,9 @@ async function getDocuments(req, res) {
       const [pending, reject, approved] = await Promise.all([
         models.Documents.count({
           where: {
-            status: 29,
+            status: {
+              [Op.in]: [29, 51]
+            },
             companyId: Number(companyId),
             [Op.or]: [
               {
@@ -3805,7 +3807,7 @@ async function getDocuments(req, res) {
           where: {
             companyId: Number(companyId),
             status: {
-              [Op.notIn]: [2, 29, 30]
+              [Op.notIn]: [2, 29, 30, 51]
             },
             [Op.or]: [
               {
@@ -6352,6 +6354,72 @@ async function approveDocument(req, res) {
         return res.status(404).json({ message: 'Document not found' });
       }
 
+      const approvalSettings = await models.Settings.findOne({
+        where: { companyId: Number(companyId) },
+        raw: true,
+        transaction
+      });
+
+      if (approvalSettings?.twoStepDocumentApproval) {
+        const actingUserId = Number(approvedBy || userId);
+        const actingUser = actingUserId
+          ? await models.Users.findOne({
+              where: { id: actingUserId },
+              attributes: ['id', 'role'],
+              raw: true,
+              transaction
+            })
+          : null;
+        const isAdmin = actingUser?.role == 1 || actingUser?.role == 2;
+        const userApprovalPerm = !isAdmin && actingUserId
+          ? await models.DocumentApproval.findOne({
+              where: { companyId: Number(companyId), userId: actingUserId },
+              raw: true,
+              transaction
+            })
+          : null;
+
+        if (document.status === 29) {
+          const level1Docs = isValidJSON(userApprovalPerm?.documents) || [];
+          if (!isAdmin && !level1Docs.includes(document.documentType)) {
+            await transaction.rollback();
+            return res.status(403).json({
+              message: 'You do not have Level 1 approval permission for this document.'
+            });
+          }
+
+          await models.Documents.update(
+            {
+              status: 51,
+              level1ApprovedBy: actingUserId || null,
+              level1ApprovedAt: new Date()
+            },
+            {
+              where: {
+                companyId: Number(companyId),
+                documentNumber
+              },
+              transaction
+            }
+          );
+          await transaction.commit();
+          return res.status(200).json({
+            message: 'Document approved at Level 1 and sent for Top-Level Approval.',
+            approvalStep: 1
+          });
+        }
+
+        if (document.status === 51) {
+          const topLevelDocs = isValidJSON(userApprovalPerm?.topLevelDocuments) || [];
+          if (!isAdmin && !topLevelDocs.includes(document.documentType)) {
+            await transaction.rollback();
+            return res.status(403).json({
+              message: 'You do not have Top-Level approval permission for this document.'
+            });
+          }
+        }
+      }
+
       const items = await models.DocumentItems.findAll({
         where: {
           companyId,
@@ -7161,7 +7229,7 @@ async function approveDocument(req, res) {
               documentType: 'Invoice',
               companyId,
               status: {
-                [Op.notIn]: [0, 2, 29, 30]
+                [Op.notIn]: [0, 2, 29, 30, 51]
               }
             },
             transaction
@@ -7435,7 +7503,7 @@ async function approveDocument(req, res) {
               companyId,
               documentNumber: { [Op.ne]: document.documentNumber },
               status: {
-                [Op.notIn]: [0, 2, 29, 30]
+                [Op.notIn]: [0, 2, 29, 30, 51]
               }
             },
             transaction
