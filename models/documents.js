@@ -216,6 +216,8 @@ module.exports = (sequelize, DataTypes) => {
     customForms: DataTypes.JSON,
     level1ApprovedBy: DataTypes.INTEGER,
     level1ApprovedAt: DataTypes.DATE,
+    qualityReportNumber: DataTypes.STRING,
+    qualityReportDate: DataTypes.STRING,
   }, {
     sequelize,
     modelName: 'Documents',
