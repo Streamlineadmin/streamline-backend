@@ -2,13 +2,30 @@ const models = require('../models');
 
 async function createLedgerMapping(req, res) {
     try {
-        const { type, subType, ledgerName, description, companyId, userId } = req.body;
+        const { type, ledgerName, mappings, companyId, userId } = req.body;
+
+        if (Array.isArray(mappings) && mappings.length > 0) {
+            const rowsToCreate = mappings
+                .filter((m) => m && m.type && m.ledgerName && String(m.ledgerName).trim())
+                .map((m) => ({
+                    type: m.type,
+                    ledgerName: String(m.ledgerName).trim(),
+                    companyId,
+                    userId,
+                    status: 1
+                }));
+
+            if (rowsToCreate.length === 0) {
+                return res.status(400).json({ message: 'Please provide at least one valid ledger mapping.' });
+            }
+
+            await models.LedgerMapping.bulkCreate(rowsToCreate);
+            return res.status(201).json({ message: 'Ledger Mappings created successfully.' });
+        }
 
         await models.LedgerMapping.create({
             type,
-            subType,
             ledgerName,
-            description,
             companyId,
             userId,
             status: 1
@@ -39,7 +56,7 @@ async function getAllLedgerMapping(req, res) {
 
 async function updateLedgerMapping(req, res) {
     try {
-        const { id, type, subType, ledgerName, description } = req.body;
+        const { id, type, ledgerName } = req.body;
 
         if (!id) {
             return res.status(400).json({ message: 'ID is required' });
@@ -52,9 +69,7 @@ async function updateLedgerMapping(req, res) {
 
         await ledgerMapping.update({
             type,
-            subType,
-            ledgerName,
-            description
+            ledgerName
         });
 
         res.status(200).json({ message: 'Ledger Mapping updated successfully.' });

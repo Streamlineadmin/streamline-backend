@@ -15,9 +15,7 @@ module.exports = (sequelize, DataTypes) => {
   }
   LedgerMapping.init({
     type: DataTypes.STRING,
-    subType: DataTypes.STRING,
     ledgerName: DataTypes.STRING,
-    description: DataTypes.STRING,
     companyId: DataTypes.INTEGER,
     status: DataTypes.INTEGER,
     userId: DataTypes.INTEGER
